@@ -1,0 +1,7 @@
+﻿# Build output and editor files
+.bin/
+/obj/
+*.user
+*.slnx
+.sbox/
+*.generated.*
