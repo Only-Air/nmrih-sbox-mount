@@ -563,3 +563,20 @@ inventory still reported `scoped=False` until it was removed and picked up again
 - **Map play**: the mounted map scenes load, but the sandbox test scene loads its map through `MapInstance`
   after the client joins, so the player spawns at the origin. Playing a map scene directly would spawn at the
   map's own `info_player_start`.
+
+## 2026-12-12　地图导航网格（圆 9）
+
+现象：挂载的地图进游戏后 `Scene.NavMesh` 是空的，僵尸站着不动，导航网格"全没了"。
+
+根因：`SceneLoader.Load` 的流程是 **新建临时 Scene → BuildScene() → ToSceneFile() → 销毁临时 Scene →
+加载场景文件**。所以挂载生成的地图场景没有编辑器烘焙的 `navmesh/baked.navdata`，
+`Scene.NavMesh` 里没有任何 tile；`NavMeshGameSystem` 只在编辑器侧做 bake，运行时不自动补。
+
+修法：新增 `SourceEngine/Code/Resource/Map/Map.Navigation.cs` 里的组件 `SourceMapNavigation`，
+在 `BuildMapScene` 建 `worldspawn` 时挂上（会随场景文件序列化、在真正载入时跑 `OnStart`）：
+- `navmesh.AgentRadius = 16`、`AgentHeight = 72`、`AgentStepSize = 18`、`AgentMaxSlope = 45`（Source 人形 hull）；
+- `navmesh.SetDirty()` 后 `await navmesh.Generate( Scene.PhysicsWorld )`，从世界碰撞体生成；
+- 日志：`[nmrih] navmesh generated=... bounds=... agent=16x72`。
+
+验证：重启 s&box → 载入任一地狱已满地图 → 控制台/日志应出现上面那行，僵尸能绕障碍走。
+若日志是 `navmesh generated=False` 或报 `already generating`，再看世界碰撞是否建好（`Map.Physics.cs` 的 `PhysicsCollider`）。

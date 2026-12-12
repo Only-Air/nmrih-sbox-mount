@@ -5,3 +5,6 @@
 *.slnx
 .sbox/
 *.generated.*
+
+# DLL backups taken by tools/build-and-install.ps1
+backups/
